@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Book an appointment</title>
+<meta name="theme-color" content="#0d0b12">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#0d0b12;--card:#17131f;--ink:#f3eefb;--mute:#a89cc0;--line:#2c2440;--acc:#9b69ff;--acc2:#c4a1ff;--accink:#0d0b12;--good:#51cf66;--bad:#ff8787;--warn:#3d3213;color-scheme:dark;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:560px;margin:0 auto;padding:18px 16px 40px}
+h1{font-size:26px;margin:0 0 6px}
+h2{font-size:17px;margin:0 0 10px}
+.sub,.note{color:var(--mute)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:14px 0}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:20px;padding:9px 14px;font:inherit;cursor:pointer}
+.chip.on{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+label{display:block;font-size:13px;color:var(--mute);margin-top:10px}
+input,select,textarea{display:block;width:100%;font:inherit;padding:10px;margin-top:3px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+textarea{min-height:80px;resize:vertical}
+.btn{width:100%;border:0;background:var(--acc);color:var(--accink);padding:14px;border-radius:12px;font:inherit;font-weight:600;cursor:pointer}
+.btn:disabled{opacity:.6;cursor:default}
+.dep{white-space:pre-wrap}
+.err{color:var(--bad);min-height:1.4em;margin:10px 0 0}
+.thumbs{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px}
+.th{position:relative}
+.th img{width:88px;height:88px;object-fit:cover;border-radius:10px;border:1px solid var(--line);display:block}
+.th button{position:absolute;top:-8px;right:-8px;width:26px;height:26px;border-radius:50%;border:0;background:var(--acc);color:var(--accink);cursor:pointer;font:inherit;line-height:1}
+.trap{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+a{color:var(--acc2)}
+.btn.pri,a.btn.pri{color:var(--accink)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 id="biz">Book an appointment</h1>
+  <p class="sub">Pick a day and time, add your details and send your request. It isn’t confirmed until I approve it.</p>
+  <p id="load" class="note">Loading available times…</p>
+
+  <form id="f" hidden>
+    <div class="card">
+      <h2>1. Pick a day</h2>
+      <div class="chips" id="days"></div>
+      <h2 style="margin-top:16px">2. Pick a time</h2>
+      <div class="chips" id="times"></div>
+      <p class="note" id="pick" style="margin-bottom:0"></p>
+    </div>
+
+    <div class="card">
+      <h2>3. Your details</h2>
+      <label>Your name<input name="name" required maxlength="60" autocomplete="name"></label>
+      <label>Phone number<input name="phone" type="tel" inputmode="tel" required maxlength="25" autocomplete="tel"></label>
+      <label>Email (optional, for a confirmation)<input name="email" type="email" maxlength="100" autocomplete="email"></label>
+      <label>Service <span id="svcwrap"></span></label>
+      <label>Anything I should know? (optional)<textarea name="notes" maxlength="300"></textarea></label>
+      <div class="trap" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
+    </div>
+
+    <div class="card">
+      <h2>Inspiration photos <span class="note" style="font-weight:400">(optional)</span></h2>
+      <p class="note" style="margin-top:0">Add up to 3 pictures of nail designs you like. They’re only used to prepare for your appointment.</p>
+      <input type="file" id="photoin" accept="image/*" multiple>
+      <div class="thumbs" id="thumbs"></div>
+      <p class="note" id="photomsg" style="margin-bottom:0" role="status"></p>
+    </div>
+
+    <div class="card" id="depcard" hidden>
+      <h2>Down payment</h2>
+      <div class="dep" id="dep"></div>
+    </div>
+
+    <button class="btn" id="send" type="submit">Send booking request</button>
+    <p class="err" id="err" role="alert"></p>
+  </form>
+
+  <div class="card" id="done" hidden>
+    <h2>Request sent ✓</h2>
+    <p id="donemsg"></p>
+    <div class="dep" id="dep2"></div>
+  </div>
+</div>
+
+<script>
+// Owner: paste your Google Apps Script web app link between the quotes (the same link the tracker uses).
+const API_URL = 'https://script.google.com/macros/s/AKfycbxpMKJidNgHg0Ptsu9xqGZ4zfrh4rWljJOvaAngj_mObgi7WyVxxFzQAG_dd038ZXK6/exec';
+
+const $ = s => document.querySelector(s);
+let info = null, selDate = '', selTime = '', opened = 0;
+
+const t12 = t => { const [h, m] = t.split(':').map(Number); return ((h + 11) % 12 + 1) + ':' + String(m).padStart(2, '0') + ' ' + (h < 12 ? 'AM' : 'PM'); };
+const dlabel = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }); };
+function chip(text, on, fn) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'chip' + (on ? ' on' : ''); b.textContent = text; b.onclick = fn;
+  return b;
+}
+function draw() {
+  $('#days').replaceChildren(...info.days.map(d => chip(dlabel(d.date), d.date === selDate, () => { selDate = d.date; selTime = ''; draw(); })));
+  const day = info.days.find(d => d.date === selDate);
+  $('#times').replaceChildren(...(day ? day.times.map(t => chip(t12(t), t === selTime, () => { selTime = t; draw(); })) : []));
+  $('#pick').textContent = !selDate ? 'Choose a day first.' : !selTime ? 'Now choose a time.' : 'You picked ' + dlabel(selDate) + ' at ' + t12(selTime) + '.';
+}
+async function loadInfo(first) {
+  const r = await fetch(API_URL + '?action=public');
+  info = await r.json();
+  if (!info || !Array.isArray(info.days)) throw new Error('bad data');
+  if (!info.days.some(d => d.date === selDate)) { selDate = ''; selTime = ''; }
+  else if (!info.days.find(d => d.date === selDate).times.includes(selTime)) selTime = '';
+  if (first) {
+    $('#biz').textContent = info.name ? 'Book with ' + info.name : 'Book an appointment';
+    document.title = info.name ? 'Book with ' + info.name : 'Book an appointment';
+    $('#dep').textContent = info.deposit || ''; $('#depcard').hidden = !info.deposit;
+    const w = $('#svcwrap');
+    if (info.services && info.services.length) {
+      const s = document.createElement('select'); s.name = 'service'; s.required = true;
+      info.services.concat(['Something else (tell me in the notes)']).forEach(v => { const o = document.createElement('option'); o.textContent = v; s.appendChild(o); });
+      w.replaceChildren(s);
+    } else {
+      const i = document.createElement('input'); i.name = 'service'; i.maxLength = 80; w.replaceChildren(i);
+    }
+  }
+  draw();
+}
+/* ---------- inspiration photos ---------- */
+const MAX_PHOTOS = 3, MAX_BYTES = 600000;
+let photos = [], busy = 0;
+const pmsg = m => { $('#photomsg').textContent = m || ''; };
+// Shrinks any picture to a JPEG that is small enough to send quickly
+function shrink(file) {
+  return new Promise((resolve, reject) => {
+    const bad = new Error('That photo could not be read. Please try a JPG or PNG.');
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onerror = () => { URL.revokeObjectURL(url); reject(bad); };
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      try {
+        for (const [max, q] of [[1280, .82], [1280, .65], [1024, .6], [800, .55], [640, .5]]) {
+          const sc = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(img.width * sc)); c.height = Math.max(1, Math.round(img.height * sc));
+          const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+          const out = c.toDataURL('image/jpeg', q);
+          if (out.length * 0.75 <= MAX_BYTES) return resolve(out);
+        }
+        reject(new Error('That photo is too large. Please try a smaller one.'));
+      } catch (e) { reject(bad); }
+    };
+    img.src = url;
+  });
+}
+function drawThumbs() {
+  $('#thumbs').replaceChildren(...photos.map((p, i) => {
+    const w = document.createElement('div'); w.className = 'th';
+    const im = document.createElement('img'); im.src = p; im.alt = 'Photo ' + (i + 1);
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = '✕'; b.setAttribute('aria-label', 'Remove photo ' + (i + 1));
+    b.onclick = () => { photos.splice(i, 1); drawThumbs(); pmsg(''); };
+    w.append(im, b); return w;
+  }));
+}
+$('#photoin').onchange = async e => {
+  const files = [...e.target.files]; e.target.value = ''; pmsg('');
+  for (const f of files) {
+    if (photos.length >= MAX_PHOTOS) { pmsg('You can add up to ' + MAX_PHOTOS + ' photos.'); break; }
+    if (!/^image\//.test(f.type)) { pmsg('Only pictures can be added.'); continue; }
+    busy++; pmsg('Preparing your photo…');
+    try { photos.push(await shrink(f)); drawThumbs(); pmsg(''); }
+    catch (x) { pmsg(x.message || 'That photo could not be read.'); }
+    finally { busy--; }
+  }
+};
+
+function setErr(m) { $('#err').textContent = m || ''; }
+
+(async () => {
+  if (!/^https:\/\//.test(API_URL)) { $('#load').textContent = 'This booking page isn’t connected yet. Please contact me directly to book.'; return; }
+  try {
+    await loadInfo(true);
+    $('#load').hidden = true;
+    if (!info.days.length) { $('#load').hidden = false; $('#load').textContent = 'There are no open times right now. Please check back soon or contact me directly.'; return; }
+    $('#f').hidden = false; opened = Date.now();
+  } catch (e) {
+    $('#load').textContent = 'Couldn’t load available times. Please refresh the page and try again.';
+  }
+})();
+
+$('#f').onsubmit = async e => {
+  e.preventDefault(); setErr('');
+  if (!selDate || !selTime) { setErr('Please pick a day and a time first.'); return; }
+  if (busy) { setErr('Please wait for your photos to finish loading.'); return; }
+  const f = Object.fromEntries(new FormData(e.target));
+  const btn = $('#send'); btn.disabled = true; btn.textContent = 'Sending…';
+  try {
+    const r = await fetch(API_URL, {
+      method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'book', date: selDate, time: selTime, name: f.name, phone: f.phone, email: f.email || '',
+        service: f.service || '', notes: f.notes || '', website: f.website || '', photos: photos.map(p => p.split(',')[1]), elapsed: Date.now() - opened })
+    });
+    const d = await r.json();
+    if (d.error) {
+      setErr(d.error);
+      if (/no longer available/i.test(d.error)) { try { await loadInfo(false); } catch (x) {} }
+      return;
+    }
+    $('#f').hidden = true; $('#done').hidden = false;
+    $('#donemsg').textContent = 'Thank you, ' + f.name.trim() + '! I’ll review your request for ' + dlabel(selDate) + ' at ' + t12(selTime) + ' and get back to you. It isn’t confirmed until I approve it.'
+      + (d.sent > 0 && d.photos < d.sent ? ' Your photos couldn’t be attached, so please send them to me directly.' : '');
+    $('#dep2').textContent = info.deposit || '';
+    window.scrollTo(0, 0);
+  } catch (x) {
+    setErr('Something went wrong sending your request. Please check your connection and try again.');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Send booking request';
+  }
+};
+</script>
+</body>
+</html>
