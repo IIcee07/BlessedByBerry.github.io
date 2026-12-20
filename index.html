@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Blessed by Berrie</title>
+<meta name="claude:search" content="A business tracker for a nail technician. Log clients with price, tip and time taken, see earnings per hour, track expenses and profit, and keep a supply stock count with low-stock alerts. Looks like a simple bookkeeping or salon management dashboard.">
+<meta name="theme-color" content="#0d0b12">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#0d0b12;--card:#17131f;--ink:#f3eefb;--mute:#a89cc0;--line:#2c2440;--acc:#9b69ff;--acc2:#c4a1ff;--accink:#0d0b12;--good:#51cf66;--bad:#ff8787;--warn:#3d3213;color-scheme:dark;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:900px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:0 0 12px}
+h2{font-size:16px;margin:0 0 10px}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+nav button,.btn{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 14px;border-radius:20px;font:inherit;cursor:pointer}
+nav button.on,.btn.pri{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.stat small{color:var(--mute);display:block}
+.stat b{font-size:20px}
+.good{color:var(--good)}.bad{color:var(--bad)}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;align-items:end}
+label{font-size:12px;color:var(--mute);display:flex;flex-direction:column;gap:3px}
+input,select{font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:520px}
+th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:12px;color:var(--mute);font-weight:600}
+td.r,th.r{text-align:right}
+.x{background:none;border:0;color:var(--mute);cursor:pointer;font-size:18px;padding:6px 10px}
+.low{background:var(--warn)}
+tr.pick{cursor:pointer}tr.pick:hover td{background:var(--bg)}
+.chip{display:inline-block;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:3px 6px 3px 10px;margin:0 6px 6px 0}
+svg text{fill:var(--mute);font:11px system-ui,sans-serif}
+.b1{fill:var(--acc)}.b2{fill:var(--mute)}.bpos{fill:var(--good)}.bneg{fill:var(--bad)}
+svg text.tgood{fill:var(--good)}svg text.tbad{fill:var(--bad)}
+.cgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cdow{text-align:center;font-size:12px;color:var(--mute)}
+.cday{position:relative;aspect-ratio:1/1;min-height:42px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;font:inherit;cursor:pointer;padding:0}
+.ctoday{border-color:var(--acc);font-weight:700}
+.csel{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+.cdot{position:absolute;right:3px;top:2px;font-size:10px;line-height:15px;background:var(--acc);color:var(--accink);border-radius:8px;padding:0 5px}
+.csel .cdot{background:var(--accink);color:var(--acc)}
+.pill{border:1px solid var(--line);border-radius:12px;padding:2px 9px;font:inherit;font-size:12px;cursor:pointer;background:var(--bg);color:var(--mute)}
+.pill.ok{background:var(--good);color:var(--accink);border-color:var(--good)}
+.appt{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.empty{color:var(--mute);padding:8px 0}
+.tools{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+.tools select{width:auto}
+.note{font-size:12px;color:var(--mute)}
+.qty button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;width:28px;height:28px;cursor:pointer}
+a{color:var(--acc2)}
+.btn.pri,a.btn.pri{color:var(--accink)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>💅 Blessed by Berrie</h1>
+<div id="whoami" class="note" style="display:none;margin:-6px 0 12px"></div>
+<div id="errbar" style="display:none;background:var(--warn);border:1px solid var(--bad);color:var(--ink);border-radius:10px;padding:10px;margin-bottom:12px;cursor:pointer"></div>
+<nav id="nav"></nav>
+
+<section id="p-dash">
+  <div class="tools"><label style="flex-direction:row;align-items:center;gap:8px">Period
+    <select id="period"><option value="month">This month</option><option value="all">All time</option></select></label></div>
+  <div class="grid" id="stats"></div>
+  <div class="card" style="margin-top:14px"><div class="tools"><h2 style="margin:0;flex:1">Month by month</h2>
+    <select id="chartmode" aria-label="Chart type"><option value="ie">Income &amp; expenses</option><option value="profit">Profit</option><option value="hr">Income per hour</option></select></div>
+    <div id="chartkey"></div><div class="scroll" id="chart"></div></div>
+  <div class="card"><h2>By service</h2><div class="scroll" id="bysvc"></div></div>
+  <div class="card" id="lowbox"></div>
+</section>
+
+<section id="p-jobs" hidden>
+  <div class="card"><h2>⏱ Session timer</h2>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+      <div id="tdisp" style="font-size:34px;font-weight:700;font-variant-numeric:tabular-nums;min-width:150px">00:00:00</div>
+      <input id="tclient" list="clientnames" placeholder="Client (optional)" style="flex:1;min-width:150px">
+      <datalist id="clientnames"></datalist>
+    </div>
+    <div id="tbtns" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"></div>
+    <p class="note" id="tmsg"></p></div>
+  <div class="card"><h2>Log a client</h2><p class="note" id="apptnote" hidden></p>
+  <form id="jobform">
+    <label>Date<input type="date" name="date" required></label>
+    <label>Client<input name="client" list="clientnames" required></label>
+    <label>Service<input name="service" list="svcs" required placeholder="e.g. Gel manicure"><datalist id="svcs"></datalist></label>
+    <label>Price ($)<input type="number" name="price" min="0" step="0.01" required></label>
+    <label>Tip ($)<input type="number" name="tip" min="0" step="0.01" value="0"></label>
+    <label>Paid by<select name="payment"><option>Cash</option><option>Online transfer</option></select></label>
+    <label>Minutes taken<input type="number" name="minutes" min="1" step="1" required></label>
+    <div style="grid-column:1/-1"><label>Products used (optional, subtracted from stock)</label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">
+        <select id="prodsel" style="flex:2;min-width:160px"></select>
+        <input id="prodqty" type="number" min="1" step="1" value="1" style="flex:0 0 80px" aria-label="Quantity used">
+        <button class="btn" type="button" id="prodadd">Add product</button></div>
+      <div id="prodchips" style="margin-top:6px"></div></div>
+    <button class="btn pri" type="submit">Add</button>
+  </form></div>
+  <div class="card"><div class="scroll" id="joblist"></div></div>
+</section>
+
+<section id="p-hist" hidden>
+  <div class="card" id="hdetail" hidden></div>
+  <div class="card" id="hlistcard"><h2>Clients</h2>
+    <div class="tools"><input id="hsearch" type="search" placeholder="Search by name…" style="max-width:260px"></div>
+    <p class="note">Tap a client to see their full history. Names are matched ignoring capital letters, so type them the same way each time.</p>
+    <div class="scroll" id="hlist"></div></div>
+</section>
+
+<section id="p-cal" hidden>
+  <div class="card">
+    <div class="tools" style="justify-content:space-between"><button class="btn" id="calprev" aria-label="Previous month">‹</button><h2 id="calttl" style="margin:0"></h2><button class="btn" id="calnext" aria-label="Next month">›</button></div>
+    <div id="calgrid"></div>
+    <div style="margin-top:10px"><button class="btn" id="caltoday">Today</button></div>
+  </div>
+  <div class="card"><h2 id="caldaytitle"></h2>
+    <div id="calapps"></div>
+    <h2 style="margin-top:16px">Add an appointment</h2>
+    <form id="apptform">
+      <label>Time<input type="time" name="time"></label>
+      <label>Client<input name="client" list="clientnames" required></label>
+      <label>Service<input name="service" list="svcs"></label>
+      <label>Down payment<select name="deposit"><option>Not paid</option><option>Paid</option></select></label>
+      <label>Notes<input name="notes" placeholder="optional"></label>
+      <button class="btn pri" type="submit">Add</button>
+    </form></div>
+  <div class="card"><h2>Upcoming</h2><div id="calup"></div></div>
+</section>
+
+<section id="p-req" hidden>
+  <div class="card"><h2>Booking requests</h2>
+    <p class="note" id="reqnote" hidden>Booking requests come from your public booking page and need the Google Sheet connection (⚙ Settings tab).</p>
+    <div id="reqpend"></div></div>
+  <div class="card"><h2>Past requests</h2><div id="reqpast"></div></div>
+</section>
+
+<section id="p-exp" hidden>
+  <div class="card"><h2>Add an expense</h2>
+  <form id="expform">
+    <label>Date<input type="date" name="date" required></label>
+    <label>What<input name="item" required></label>
+    <label>Category<select name="cat"><option>Supplies</option><option>Rent / chair</option><option>Equipment</option><option>Shipping</option><option>Marketing</option><option>Other</option></select></label>
+    <label>Amount ($)<input type="number" name="amount" min="0" step="0.01" required></label>
+    <button class="btn pri" type="submit">Add</button>
+  </form></div>
+  <div class="card"><div class="scroll" id="explist"></div></div>
+</section>
+
+<section id="p-stock" hidden>
+  <div class="card"><h2>Add a stock item</h2>
+  <form id="stockform">
+    <label>Item<input name="name" required placeholder="e.g. Gel polish – nude"></label>
+    <label>In stock<input type="number" name="qty" min="0" step="1" required></label>
+    <label>Warn me at<input type="number" name="low" min="0" step="1" value="2"></label>
+    <label>Cost each ($)<input type="number" name="cost" min="0" step="0.01" value="0"></label>
+    <label>Order link (optional)<input name="link" placeholder="https://…"></label>
+    <button class="btn pri" type="submit">Add</button>
+  </form></div>
+  <div class="grid" id="stockstats" style="margin-bottom:14px"></div>
+  <div class="card"><div class="scroll" id="stocklist"></div></div>
+</section>
+
+<section id="p-set" hidden>
+  <div class="card"><h2>Connect your Google Sheet</h2>
+  <p class="note">Paste the web app link once on each device, then log in with your username and password.</p>
+  <form id="setform">
+    <label style="grid-column:1/-1">Web app link<input name="url" type="url" placeholder="https://script.google.com/macros/s/…/exec" required></label>
+    <button class="btn pri" type="submit">Connect</button>
+    <button class="btn" type="button" id="disc">Disconnect</button>
+  </form></div>
+  <div class="card" id="acct" style="display:none"><h2>Your account</h2>
+    <form id="pwform">
+      <label>Current password<input name="old" type="password" autocomplete="current-password" required></label>
+      <label>New password (8+ characters)<input name="new" type="password" autocomplete="new-password" minlength="8" required></label>
+      <button class="btn pri" type="submit">Change password</button>
+    </form><p class="note" id="acctmsg"></p></div>
+  <div class="card" id="usersbox" style="display:none"><h2>People who can log in</h2>
+    <div id="userlist"></div>
+    <h2 style="margin-top:14px">Add a person</h2>
+    <form id="adduserform">
+      <label>Username<input name="username" autocapitalize="none" autocomplete="off" required></label>
+      <label>Password (8+ characters)<input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+      <button class="btn pri" type="submit">Add</button>
+    </form><p class="note" id="usermsg"></p></div>
+</section>
+
+<p class="note" id="mode"></p>
+</div>
+
+<div id="login" style="display:none;position:fixed;inset:0;background:var(--bg);z-index:60;overflow:auto;padding:16px">
+  <div class="card" style="max-width:380px;margin:8vh auto 0">
+    <h1 style="font-size:22px">💅 Blessed by Berrie</h1>
+    <form id="loginform" style="grid-template-columns:1fr">
+      <label>Username<input name="username" autocomplete="username" autocapitalize="none" required></label>
+      <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+      <button class="btn pri" type="submit">Log in</button>
+    </form>
+    <form id="setupform" style="grid-template-columns:1fr;display:none">
+      <p class="note" style="margin:0">Use the setup code from the first line of your script to create the owner login, or to reset a forgotten password.</p>
+      <label>Setup code<input name="code" type="password" autocomplete="off" required></label>
+      <label>Username<input name="username" autocapitalize="none" autocomplete="off" required></label>
+      <label>New password (8+ characters)<input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+      <label>Repeat password<input name="again" type="password" autocomplete="new-password" minlength="8" required></label>
+      <button class="btn pri" type="submit">Create login</button>
+    </form>
+    <p class="bad" id="loginerr" role="alert" style="min-height:1.4em;margin:10px 0 0"></p>
+    <p style="margin:0"><button class="x" id="swsetup" type="button" style="padding:0;font-size:13px;color:var(--acc2)">First time, or forgot your password?</button></p>
+  </div>
+</div>
+<div id="dlg" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);align-items:center;justify-content:center;padding:16px;z-index:50">
+  <div class="card" style="max-width:380px;width:100%;margin:0">
+    <p id="dlgmsg" style="margin-top:0"></p><input id="dlgin" style="display:none">
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn" id="dlgno" type="button">Cancel</button><button class="btn pri" id="dlgyes" type="button">OK</button></div>
+  </div>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>(n<0?'-':'')+'$'+Math.abs(n).toFixed(2);
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const COLS=['jobs','expenses','stock','appts','requests'];
+let data={jobs:[],expenses:[],stock:[],appts:[],requests:[]}, tab='dash';
+
+/* ---------- storage: Google Sheet (via Apps Script), or this browser only ---------- */
+let cfg={url:''}, sess=null, pending=0, queue=Promise.resolve(), idmap={};
+function showErr(m){const b=$('#errbar');b.textContent=m+' (tap to dismiss)';b.style.display='block'}
+$('#errbar').onclick=()=>{$('#errbar').style.display='none'};
+function ask(msg,val){return new Promise(res=>{
+  const dlg=$('#dlg'),inp=$('#dlgin'),isP=val!==undefined;
+  $('#dlgmsg').textContent=msg;inp.style.display=isP?'block':'none';inp.value=isP?val:'';
+  dlg.style.display='flex';if(isP)inp.focus();
+  const done=v=>{dlg.style.display='none';$('#dlgyes').onclick=$('#dlgno').onclick=inp.onkeydown=null;res(v)};
+  $('#dlgyes').onclick=()=>done(isP?inp.value:true);
+  $('#dlgno').onclick=()=>done(isP?null:false);
+  inp.onkeydown=e=>{if(e.key==='Enter')$('#dlgyes').click();if(e.key==='Escape')$('#dlgno').click()};
+})}
+function setStatus(t,bad){const m=$('#mode');m.textContent=t;m.className='note'+(bad?' bad':'')}
+function loadCfg(){try{cfg=JSON.parse(localStorage.getItem('nailcfg')||'null')||cfg}catch(e){}}
+function loadLocal(){try{const s=JSON.parse(localStorage.getItem('nailtracker')||'null');if(s)data=Object.assign(data,s)}catch(e){}}
+function saveLocal(){try{localStorage.setItem('nailtracker',JSON.stringify(data))}catch(e){}}
+async function api(body){
+  const r=await fetch(cfg.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({session:sess&&sess.token},body))});
+  return r.json();
+}
+async function pull(){
+  if(!cfg.url||pending||!sess)return;
+  try{
+    const d=await api({action:'list'});
+    if(d.error==='unauthorized'){endSession();return}
+    if(d.error){setStatus('The Google Sheet reported a problem: '+d.error,1);return}
+    COLS.forEach(c=>data[c]=d[c]||[]);
+    try{localStorage.setItem('nailcache',JSON.stringify(data))}catch(e){}
+    setStatus('Synced with your Google Sheet · '+new Date().toLocaleTimeString());
+    render();
+  }catch(e){setStatus('Can’t reach the Google Sheet. Showing the last saved numbers.',1)}
+}
+function send(body,tmp){
+  pending++;
+  queue=queue.then(async()=>{
+    try{
+      if(body.id&&idmap[body.id])body.id=idmap[body.id];
+      const d=await api(body);
+      if(d.error==='unauthorized'){endSession();throw new Error('your login expired, please log in again')}
+      if(d.error)throw new Error(d.error);
+      if(tmp&&d.id)idmap[tmp]=d.id;
+    }catch(e){showErr('That change could not be saved ('+(e&&e.message?e.message:'no connection')+'). Check your connection, and make sure the Google Apps Script is the latest deployed version.')}
+    finally{pending--;if(!pending)pull()}
+  });
+}
+function add(col,obj){
+  if(!cfg.url){data[col].push(Object.assign({id:'l'+Date.now()},obj));saveLocal();render();return}
+  const tmp='tmp'+Date.now()+Math.random().toString(16).slice(2,6);
+  data[col].push(Object.assign({id:tmp},obj));render();
+  send({action:'add',col,data:obj},tmp);
+}
+function upd(col,id,obj){
+  const r=data[col].find(x=>x.id===id);if(r)Object.assign(r,obj);render();
+  if(cfg.url)send({action:'update',col,id,data:obj});else saveLocal();
+}
+async function del(col,id,quiet){
+  if(!quiet&&!(await ask('Delete this entry?')))return;
+  if(col==='jobs'){const j=data.jobs.find(x=>x.id===id);const p=prodList(j);if(p.length&&(await ask('Put the products used ('+prodText(j)+') back into stock?')))p.forEach(x=>adjStock(x.id,+x.q))}
+  data[col]=data[col].filter(x=>x.id!==id);render();
+  if(cfg.url)send({action:'delete',col,id});else saveLocal();
+}
+
+/* ---------- maths ---------- */
+const hrs=j=>(+j.minutes||0)/60;
+const earn=j=>(+j.price||0)+(+j.tip||0);
+const perHr=(e,h)=>h>0?e/h:0;
+function inPeriod(dt){return $('#period').value==='all'||(dt||'').slice(0,7)===today().slice(0,7)}
+
+/* ---------- render ---------- */
+function table(head,rows,empty){
+  if(!rows.length)return '<div class="empty">'+empty+'</div>';
+  return '<table><thead><tr>'+head.map((h,i)=>'<th class="'+(h.r?'r':'')+'">'+h.t+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table>';
+}
+function render(){
+  const jobs=data.jobs.filter(j=>inPeriod(j.date)), exps=data.expenses.filter(e=>inPeriod(e.date));
+  const rev=jobs.reduce((a,j)=>a+earn(j),0), cost=exps.reduce((a,e)=>a+(+e.amount||0),0);
+  const h=jobs.reduce((a,j)=>a+hrs(j),0), profit=rev-cost;
+  $('#stats').innerHTML=[
+    ['Income',money(rev),''],['Expenses',money(cost),''],['Profit',money(profit),profit>=0?'good':'bad'],
+    ['Clients',jobs.length,''],['Hours worked',h.toFixed(1),''],
+    ['Income / hour',money(perHr(rev,h)),''],['Avg time / client',jobs.length?Math.round(h*60/jobs.length)+' min':'–',''],
+    ['Avg per client',jobs.length?money(rev/jobs.length):'–',''],
+    ['Cash received',money(jobs.filter(j=>j.payment==='Cash').reduce((a,j)=>a+earn(j),0)),''],
+    ['Online transfers',money(jobs.filter(j=>j.payment==='Online transfer').reduce((a,j)=>a+earn(j),0)),''],
+    ['Stock value',money(data.stock.reduce((a,x)=>a+(+x.qty||0)*(+x.cost||0),0)),'']
+  ].map(s=>'<div class="stat"><small>'+s[0]+'</small><b class="'+s[2]+'">'+s[1]+'</b></div>').join('');
+
+  const g={};jobs.forEach(j=>{const k=(j.service||'?').trim().toLowerCase();(g[k]=g[k]||{n:j.service.trim(),c:0,e:0,h:0});g[k].c++;g[k].e+=earn(j);g[k].h+=hrs(j)});
+  const svc=Object.values(g).sort((a,b)=>perHr(b.e,b.h)-perHr(a.e,a.h));
+  $('#bysvc').innerHTML=table([{t:'Service'},{t:'Clients',r:1},{t:'Avg time',r:1},{t:'Avg earned',r:1},{t:'Per hour',r:1}],
+    svc.map(s=>'<tr><td>'+esc(s.n)+'</td><td class="r">'+s.c+'</td><td class="r">'+Math.round(s.h*60/s.c)+' min</td><td class="r">'+money(s.e/s.c)+'</td><td class="r"><b>'+money(perHr(s.e,s.h))+'</b></td></tr>'),
+    'Log a client to see which services earn the most per hour.');
+  $('#svcs').innerHTML=[...new Set(data.jobs.map(j=>j.service))].map(s=>'<option value="'+esc(s)+'">').join('');
+
+  const low=data.stock.filter(s=>+s.qty<=+s.low);
+  $('#lowbox').innerHTML='<h2>Running low</h2>'+(low.length?low.map(s=>'<div>⚠️ '+esc(s.name)+' – '+s.qty+' left</div>').join(''):'<div class="empty">Nothing is running low.</div>');
+
+  const byDate=(a,b)=>(b.date||'').localeCompare(a.date||'');
+  $('#joblist').innerHTML=table([{t:'Date'},{t:'Client'},{t:'Service'},{t:'Products'},{t:'Earned',r:1},{t:'Paid by'},{t:'Min',r:1},{t:'Per hour',r:1},{t:''}],
+    [...data.jobs].sort(byDate).map(j=>'<tr><td>'+esc(j.date)+'</td><td>'+esc(j.client)+'</td><td>'+esc(j.service)+'</td><td style="white-space:normal;min-width:120px">'+esc(prodText(j))+'</td><td class="r">'+money(earn(j))+'</td><td>'+esc(j.payment||'–')+'</td><td class="r">'+j.minutes+'</td><td class="r"><b>'+money(perHr(earn(j),hrs(j)))+'</b></td><td><button class="x" data-del="jobs" data-id="'+j.id+'">✕</button></td></tr>'),
+    'No clients logged yet.');
+  $('#explist').innerHTML=table([{t:'Date'},{t:'What'},{t:'Category'},{t:'Amount',r:1},{t:''}],
+    [...data.expenses].sort(byDate).map(e=>'<tr><td>'+esc(e.date)+'</td><td>'+esc(e.item)+'</td><td>'+esc(e.cat)+'</td><td class="r">'+money(+e.amount)+'</td><td><button class="x" data-del="expenses" data-id="'+e.id+'">✕</button></td></tr>'),
+    'No expenses yet.');
+  const val=data.stock.reduce((a,s)=>a+(+s.qty)*(+s.cost||0),0);
+  const units=data.stock.reduce((a,s)=>a+(+s.qty||0),0);
+  $('#stockstats').innerHTML=[['Total stock value',money(val)],['Items',data.stock.length],['Units in stock',units],['Running low',low.length]].map(s=>'<div class="stat"><small>'+s[0]+'</small><b>'+s[1]+'</b></div>').join('');
+  $('#stocklist').innerHTML=table([{t:'Item'},{t:'In stock',r:1},{t:'Warn at',r:1},{t:'Cost each',r:1},{t:'Item value',r:1},{t:'Order'},{t:''}],
+    [...data.stock].sort((a,b)=>a.name.localeCompare(b.name)).map(s=>{const ok=/^https?:\/\//i.test(s.link||'');
+      return '<tr class="'+(+s.qty<=+s.low?'low':'')+'"><td>'+esc(s.name)+'</td><td class="r qty"><button data-q="-1" data-id="'+s.id+'">−</button> <b>'+s.qty+'</b> <button data-q="1" data-id="'+s.id+'">+</button></td><td class="r">'+s.low+'</td><td class="r">'+money(+s.cost||0)+' <button class="x" title="Edit cost" data-cost="'+s.id+'">✎</button></td><td class="r"><b>'+money((+s.qty||0)*(+s.cost||0))+'</b></td><td>'+(ok?'<a class="btn pri" style="padding:3px 10px;text-decoration:none" href="'+esc(s.link)+'" target="_blank" rel="noopener noreferrer">Order</a> ':'')+'<button class="x" title="'+(ok?'Edit order link':'Add order link')+'" data-link="'+s.id+'">'+(ok?'✎':'+ link')+'</button></td><td><button class="x" data-del="stock" data-id="'+s.id+'">✕</button></td></tr>'}),
+    'No stock items yet.');
+}
+
+/* ---------- monthly chart ---------- */
+function renderChart(){
+  const mode=$('#chartmode').value,M={};
+  const slot=k=>M[k]=M[k]||{inc:0,exp:0,h:0};
+  data.jobs.forEach(j=>{if(j.date){const m=slot(j.date.slice(0,7));m.inc+=earn(j);m.h+=hrs(j)}});
+  data.expenses.forEach(e=>{if(e.date)slot(e.date.slice(0,7)).exp+=(+e.amount||0)});
+  const keys=Object.keys(M).sort();
+  $('#chartkey').innerHTML=mode==='ie'?'<span class="chip" style="border-left:10px solid var(--acc)">Income</span><span class="chip" style="border-left:10px solid var(--mute)">Expenses</span><span class="note">The number under each month is the profit.</span>':'';
+  if(!keys.length){$('#chart').innerHTML='<div class="empty">Log a client or an expense to see your months.</div>';return}
+  let [y,m]=keys[0].split('-').map(Number);const end=today().slice(0,7),last=keys[keys.length-1]>end?keys[keys.length-1]:end,list=[];
+  for(;;){const k=y+'-'+String(m).padStart(2,'0');list.push(k);if(k>=last)break;m++;if(m>12){m=1;y++}}
+  const months=list.slice(-12).map(k=>Object.assign({k},M[k]||{inc:0,exp:0,h:0}));
+  const vals=x=>mode==='ie'?[x.inc,x.exp]:mode==='profit'?[x.inc-x.exp]:[x.h?x.inc/x.h:0];
+  const all=months.flatMap(vals),lo=Math.min(0,...all),hi=Math.max(1,...all);
+  const H=250,top=20,bot=52,ph=H-top-bot,colW=66,W=Math.max(320,50+months.length*colW+8);
+  const Y=v=>top+(hi-v)/(hi-lo)*ph;
+  const ab=v=>{const a=Math.abs(v),t=a>=1000?(a/1000).toFixed(a>=10000?0:1)+'k':Math.round(a);return (v<0?'-':'')+'$'+t};
+  let svg='<svg width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Monthly results bar chart">';
+  [hi,0,...(lo<0?[lo]:[])].forEach(v=>{svg+='<line x1="46" x2="'+W+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="var(--line)"/><text x="42" y="'+(Y(v)+4)+'" text-anchor="end">'+ab(v)+'</text>'});
+  months.forEach((x,i)=>{
+    const v=vals(x),n=v.length,bw=n===2?20:32,cx=50+i*colW+colW/2;
+    v.forEach((val,j)=>{
+      const bx=cx+(j-(n-1)/2)*(bw+3)-bw/2,y0=Y(0),y1=Y(val),h=Math.max(Math.abs(y1-y0),val?1:0);
+      const cls=mode==='ie'?(j?'b2':'b1'):mode==='profit'?(val>=0?'bpos':'bneg'):'b1';
+      if(val)svg+='<rect class="'+cls+'" x="'+bx+'" y="'+Math.min(y0,y1)+'" width="'+bw+'" height="'+h+'" rx="3"/><text x="'+(bx+bw/2)+'" y="'+(val>=0?y1-4:y1+12)+'" text-anchor="middle" style="font-size:10px">'+ab(val)+'</text>';
+    });
+    const [yy,mm]=x.k.split('-').map(Number),lab=new Date(yy,mm-1,1).toLocaleString(undefined,{month:'short'})+' '+String(yy).slice(2);
+    svg+='<text x="'+cx+'" y="'+(top+ph+16)+'" text-anchor="middle" style="fill:var(--ink)">'+lab+'</text>';
+    if(mode==='ie'){const p=x.inc-x.exp;svg+='<text x="'+cx+'" y="'+(top+ph+32)+'" text-anchor="middle" class="'+(p<0?'tbad':'tgood')+'">'+ab(p)+'</text>'}
+  });
+  $('#chart').innerHTML=svg+'</svg>';
+}
+$('#chartmode').onchange=renderChart;
+
+/* ---------- session timer ---------- */
+let tm={client:'',acc:0,start:null};
+try{tm=Object.assign(tm,JSON.parse(localStorage.getItem('nailtimer')||'{}'))}catch(e){}
+const tsave=()=>{try{localStorage.setItem('nailtimer',JSON.stringify(tm))}catch(e){}};
+const telapsed=()=>tm.acc+(tm.start?Date.now()-tm.start:0);
+const tfmt=ms=>{const s=Math.floor(ms/1000);return [Math.floor(s/3600),Math.floor(s%3600/60),s%60].map(n=>String(n).padStart(2,'0')).join(':')};
+function tick(){
+  $('#tdisp').textContent=tfmt(telapsed());
+  const b=document.querySelector('#nav [data-t=jobs]');
+  if(b)b.textContent='Log'+((tm.start||tm.acc)?' ⏱ '+tfmt(telapsed()).replace(/^00:/,''):'');
+}
+function renderTimer(){
+  const run=!!tm.start,idle=!run&&tm.acc===0;
+  $('#tbtns').innerHTML=idle?'<button class="btn pri" data-tact="start">▶ Start</button>'
+    :run?'<button class="btn" data-tact="pause">⏸ Pause</button><button class="btn pri" data-tact="finish">✓ Finish</button>'
+    :'<button class="btn pri" data-tact="start">▶ Resume</button><button class="btn pri" data-tact="finish">✓ Finish</button><button class="btn" data-tact="discard">Discard</button>';
+  $('#tmsg').textContent=idle?'Start the timer when the session begins. Pause it for breaks. Finish sends the time to the log form.':run?'Timer running. It keeps counting even if you close this page.':'Paused.';
+  tick();
+}
+function fillClients(){$('#clientnames').innerHTML=[...new Set(data.jobs.map(j=>(j.client||'').trim()).filter(Boolean))].sort().map(c=>'<option value="'+esc(c)+'">').join('')}
+document.addEventListener('click',e=>{
+  const a=e.target.dataset.tact;if(!a)return;
+  if(a==='start'){tm.start=Date.now()}
+  else if(a==='pause'){tm.acc=telapsed();tm.start=null}
+  else if(a==='discard'){ask('Discard this timer?').then(ok=>{if(ok){tm={client:'',acc:0,start:null};$('#tclient').value='';tsave();renderTimer()}});return}
+  else if(a==='finish'){
+    const mins=Math.max(1,Math.round(telapsed()/60000)),f=$('#jobform').elements,who=tm.client.trim();
+    if(who)f.client.value=who;f.minutes.value=mins;
+    tm={client:'',acc:0,start:null};$('#tclient').value='';tsave();renderTimer();
+    $('#tmsg').textContent='Added '+mins+' min'+(who?' for '+who:'')+' to the form below. Fill in the price and press Add.';
+    const jf=$('#jobform');if(jf.scrollIntoView)jf.scrollIntoView({behavior:'smooth'});return;
+  }
+  tsave();renderTimer();
+});
+$('#tclient').oninput=e=>{tm.client=e.target.value;tsave()};
+$('#tclient').value=tm.client||'';
+setInterval(tick,1000);
+
+/* ---------- calendar & appointments ---------- */
+const pad2=n=>String(n).padStart(2,'0');
+let cal={y:new Date().getFullYear(),m:new Date().getMonth(),sel:today()},pendingAppt=null;
+const t12=t=>{if(!t)return 'All day';const [h,m]=t.split(':').map(Number);return ((h+11)%12+1)+':'+pad2(m)+' '+(h<12?'AM':'PM')};
+const dlabel=k=>{const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})};
+const byTime=(a,b)=>((a.date||'')+(a.time||'')).localeCompare((b.date||'')+(b.time||''));
+const dep=a=>'<button class="pill'+(a.deposit==='Paid'?' ok':'')+'" data-dep="'+a.id+'" title="Tap to change">'+(a.deposit==='Paid'?'💰 Down payment paid':'Down payment not paid')+'</button>';
+function renderCal(){
+  const first=new Date(cal.y,cal.m,1),days=new Date(cal.y,cal.m+1,0).getDate(),counts={};
+  $('#calttl').textContent=first.toLocaleString(undefined,{month:'long',year:'numeric'});
+  data.appts.forEach(a=>{counts[a.date]=(counts[a.date]||0)+1});
+  let h=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=>'<div class="cdow">'+d+'</div>').join('');
+  for(let i=0;i<first.getDay();i++)h+='<div></div>';
+  for(let d=1;d<=days;d++){const k=cal.y+'-'+pad2(cal.m+1)+'-'+pad2(d);
+    h+='<button class="cday'+(k===today()?' ctoday':'')+(k===cal.sel?' csel':'')+'" data-cd="'+k+'">'+d+(counts[k]?'<span class="cdot">'+counts[k]+'</span>':'')+'</button>'}
+  $('#calgrid').innerHTML='<div class="cgrid">'+h+'</div>';
+  $('#caldaytitle').textContent=dlabel(cal.sel);
+  const day=data.appts.filter(a=>a.date===cal.sel).sort(byTime);
+  $('#calapps').innerHTML=day.length?day.map(a=>'<div class="appt"><div><b>'+esc(t12(a.time))+'</b> · '+esc(a.client)+(a.service?' · '+esc(a.service):'')+(+a.minutes?' <span class="note">('+a.minutes+' min)</span>':'')+(a.notes?'<div class="note">'+esc(a.notes)+'</div>':'')+'</div><div style="text-align:right"><div style="margin-bottom:6px">'+dep(a)+'</div><button class="btn" style="padding:4px 10px" data-applog="'+a.id+'">Log it</button> <button class="x" data-del="appts" data-id="'+a.id+'">✕</button></div></div>').join(''):'<div class="empty">No appointments on this day yet.</div>';
+  const up=data.appts.filter(a=>a.date>=today()).sort(byTime).slice(0,8);
+  $('#calup').innerHTML=up.length?up.map(a=>'<div class="appt"><div><button class="x" style="color:var(--ink)" data-cd="'+a.date+'"><b>'+esc(dlabel(a.date))+'</b></button> · '+esc(t12(a.time))+' · '+esc(a.client)+(a.service?' · '+esc(a.service):'')+'</div><div style="white-space:nowrap">'+dep(a)+' <button class="x" title="Remove appointment" data-del="appts" data-id="'+a.id+'">✕</button></div></div>').join(''):'<div class="empty">Nothing coming up.</div>';
+}
+$('#calprev').onclick=()=>{cal.m--;if(cal.m<0){cal.m=11;cal.y--}renderCal()};
+$('#calnext').onclick=()=>{cal.m++;if(cal.m>11){cal.m=0;cal.y++}renderCal()};
+$('#caltoday').onclick=()=>{const n=new Date();cal={y:n.getFullYear(),m:n.getMonth(),sel:today()};renderCal()};
+$('#apptform').onsubmit=e=>{
+  e.preventDefault();const f=Object.fromEntries(new FormData(e.target));
+  add('appts',{date:cal.sel,time:f.time||'',client:f.client.trim(),service:(f.service||'').trim(),notes:(f.notes||'').trim(),deposit:f.deposit==='Paid'?'Paid':'Not paid'});
+  e.target.reset();
+};
+document.addEventListener('click',e=>{
+  const c=e.target.closest('[data-cd]');
+  if(c){const [y,m]=c.dataset.cd.split('-').map(Number);cal={y,m:m-1,sel:c.dataset.cd};renderCal()}
+  const dp=e.target.dataset.dep;
+  if(dp){const a=data.appts.find(x=>x.id===dp);if(a)upd('appts',dp,{deposit:a.deposit==='Paid'?'Not paid':'Paid'})}
+  const id=e.target.dataset.applog;
+  if(id){const a=data.appts.find(x=>x.id===id);if(!a)return;
+    const f=$('#jobform').elements;f.date.value=a.date;f.client.value=a.client;f.service.value=a.service||'';f.minutes.value=+a.minutes||'';
+    pendingAppt=id;$('#apptnote').textContent='Logging the appointment for '+a.client+'. Enter the price and press Add. It will then be removed from the calendar.';$('#apptnote').hidden=false;
+    show('jobs');window.scrollTo(0,0)}
+});
+
+/* ---------- booking requests ---------- */
+function renderReq(){
+  const R=data.requests||[];
+  const pend=R.filter(r=>r.status==='Pending').sort(byTime);
+  const past=R.filter(r=>r.status!=='Pending').sort((a,b)=>byTime(b,a)).slice(0,20);
+  $('#reqnote').hidden=!!cfg.url;
+  const contact=r=>(r.phone?'<a href="tel:'+esc(String(r.phone).replace(/[^0-9+]/g,''))+'">'+esc(r.phone)+'</a>':'')+(r.email?' · <a href="mailto:'+esc(r.email)+'">'+esc(r.email)+'</a>':'');
+  $('#reqpend').innerHTML=pend.length?pend.map(r=>{
+    const clash=data.appts.some(a=>a.date===r.date&&a.time===r.time);
+    return '<div class="appt"><div><b>'+esc(dlabel(r.date))+' · '+esc(t12(r.time))+'</b>'+(clash?' <span class="bad">⚠ time already booked</span>':'')+'<br>'+esc(r.name)+(r.service?' · '+esc(r.service):'')+'<div class="note">'+contact(r)+'</div>'+(r.notes?'<div class="note">“'+esc(r.notes)+'”</div>':'')+'</div><div style="white-space:nowrap"><button class="btn pri" style="padding:4px 10px" data-reqok="'+r.id+'">Approve</button> <button class="btn" style="padding:4px 10px" data-reqno="'+r.id+'">Decline</button></div></div>'}).join(''):'<div class="empty">No requests waiting.</div>';
+  $('#reqpast').innerHTML=past.length?past.map(r=>'<div class="appt"><div>'+esc(dlabel(r.date))+' · '+esc(t12(r.time))+' · '+esc(r.name)+' <span class="note">'+esc(r.status)+'</span></div><button class="x" data-del="requests" data-id="'+r.id+'">✕</button></div>').join(''):'<div class="empty">Nothing yet.</div>';
+  const b=document.querySelector('#nav [data-t=req]');if(b)b.textContent='Requests'+(pend.length?' ('+pend.length+')':'');
+}
+document.addEventListener('click',async e=>{
+  const ok=e.target.dataset.reqok,no=e.target.dataset.reqno;
+  if(ok){
+    const r=data.requests.find(x=>x.id===ok);if(!r)return;
+    if(data.appts.some(a=>a.date===r.date&&a.time===r.time)&&!(await ask('There is already an appointment at that time. Approve anyway?')))return;
+    const mail=r.email?await ask('Email '+r.name+' a confirmation with your down payment instructions?'):false;
+    add('appts',{date:r.date,time:r.time,client:r.name,service:r.service||'',notes:[r.phone&&'Phone: '+r.phone,r.notes].filter(Boolean).join('. '),deposit:'Not paid'});
+    upd('requests',ok,{status:'Approved'});
+    if(mail)send({action:'notify',col:'requests',id:ok});
+  }
+  if(no){const r=data.requests.find(x=>x.id===no);if(r&&await ask('Decline the request from '+r.name+'?'))upd('requests',no,{status:'Declined'})}
+});
+
+/* ---------- products used ---------- */
+let usedNow=[];
+function prodList(j){try{const p=JSON.parse((j&&j.products)||'[]');return Array.isArray(p)?p:[]}catch(e){return[]}}
+function prodText(j){return prodList(j).map(x=>x.n+' ×'+x.q).join(', ')}
+function adjStock(id,delta){const s=data.stock.find(x=>x.id===id);if(s)upd('stock',id,{qty:Math.max(0,(+s.qty||0)+delta)})}
+function fillProdSel(){
+  const sel=$('#prodsel'),cur=sel.value;
+  const items=[...data.stock].filter(s=>!String(s.id).startsWith('tmp')).sort((a,b)=>a.name.localeCompare(b.name));
+  sel.innerHTML=items.length?items.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+' ('+s.qty+' left)</option>').join(''):'<option value="">Add items on the Stock tab first</option>';
+  if(items.some(s=>s.id===cur))sel.value=cur;
+}
+function renderChips(){
+  $('#prodchips').innerHTML=usedNow.map((p,i)=>'<span class="chip">'+esc(p.n)+' ×'+p.q+' <button type="button" class="x" data-rmprod="'+i+'">✕</button></span>').join('');
+}
+$('#prodadd').onclick=()=>{
+  const s=data.stock.find(x=>x.id===$('#prodsel').value),q=Math.max(1,parseInt($('#prodqty').value)||1);
+  if(!s)return;
+  const e=usedNow.find(x=>x.id===s.id);if(e)e.q+=q;else usedNow.push({id:s.id,n:s.name,q});
+  $('#prodqty').value=1;renderChips();
+};
+$('#prodqty').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#prodadd').click()}};
+document.addEventListener('click',e=>{if(e.target.dataset.rmprod!==undefined){usedNow.splice(+e.target.dataset.rmprod,1);renderChips()}});
+
+/* ---------- client history ---------- */
+let histKey=null;
+const renderMain=render;
+render=function(){renderMain();renderHist();fillProdSel();renderChart();fillClients();renderCal();renderReq()};
+function renderHist(){
+  const g={};
+  data.jobs.forEach(j=>{const k=(j.client||'?').trim().toLowerCase();(g[k]=g[k]||{k,n:(j.client||'?').trim(),v:[]}).v.push(j)});
+  Object.values(g).forEach(c=>{c.v.sort((a,b)=>(b.date||'').localeCompare(a.date||''));c.e=c.v.reduce((a,j)=>a+earn(j),0);c.h=c.v.reduce((a,j)=>a+hrs(j),0);c.last=c.v[0].date||''});
+  const q=$('#hsearch').value.trim().toLowerCase();
+  const list=Object.values(g).filter(c=>c.k.includes(q)).sort((a,b)=>b.last.localeCompare(a.last));
+  $('#hlist').innerHTML=table([{t:'Client'},{t:'Visits',r:1},{t:'Total spent',r:1},{t:'Avg time',r:1},{t:'Per hour',r:1},{t:'Last visit',r:1}],
+    list.map(c=>'<tr class="pick" data-h="'+esc(c.k)+'"><td><b>'+esc(c.n)+'</b></td><td class="r">'+c.v.length+'</td><td class="r">'+money(c.e)+'</td><td class="r">'+Math.round(c.h*60/c.v.length)+' min</td><td class="r">'+money(perHr(c.e,c.h))+'</td><td class="r">'+esc(c.last)+'</td></tr>'),
+    q?'No clients match that search.':'Clients appear here once you log them.');
+  const c=histKey&&g[histKey], box=$('#hdetail');
+  $('#hlistcard').hidden=!!c; box.hidden=!c;
+  if(!c)return;
+  const tips=c.v.reduce((a,j)=>a+(+j.tip||0),0), sv={};
+  c.v.forEach(j=>{const s=(j.service||'?').trim();sv[s]=(sv[s]||0)+1});
+  const fav=Object.entries(sv).sort((a,b)=>b[1]-a[1])[0][0];
+  const st=[['Visits',c.v.length],['Total spent',money(c.e)],['Tips',money(tips)],['Avg per visit',money(c.e/c.v.length)],
+    ['Avg time',Math.round(c.h*60/c.v.length)+' min'],['Earned / hour',money(perHr(c.e,c.h))],['First visit',c.v[c.v.length-1].date||'–'],['Last visit',c.last||'–']];
+  box.innerHTML='<button class="btn" data-hback="1">← All clients</button><h2 style="margin-top:12px">'+esc(c.n)+'</h2><p class="note">Most booked: '+esc(fav)+'</p>'
+    +'<div class="grid">'+st.map(s=>'<div class="stat"><small>'+s[0]+'</small><b>'+s[1]+'</b></div>').join('')+'</div>'
+    +'<h2 style="margin-top:14px">Visits</h2><div class="scroll">'+table([{t:'Date'},{t:'Service'},{t:'Products'},{t:'Paid',r:1},{t:'Tip',r:1},{t:'Paid by'},{t:'Min',r:1},{t:'Per hour',r:1}],
+      c.v.map(j=>'<tr><td>'+esc(j.date)+'</td><td>'+esc(j.service)+'</td><td style="white-space:normal;min-width:120px">'+esc(prodText(j))+'</td><td class="r">'+money(+j.price||0)+'</td><td class="r">'+money(+j.tip||0)+'</td><td>'+esc(j.payment||'–')+'</td><td class="r">'+j.minutes+'</td><td class="r">'+money(perHr(earn(j),hrs(j)))+'</td></tr>'),'')+'</div>';
+}
+$('#hsearch').oninput=renderHist;
+document.addEventListener('click',e=>{
+  const r=e.target.closest('[data-h]');if(r){histKey=r.dataset.h;renderHist();window.scrollTo(0,0)}
+  if(e.target.dataset.hback){histKey=null;renderHist()}
+});
+
+function normLink(v){v=(v||'').trim();return !v?'':/^https?:\/\//i.test(v)?v:'https://'+v}
+/* ---------- wiring ---------- */
+const tabs=[['dash','Overview'],['jobs','Log'],['hist','Clients'],['cal','Calendar'],['req','Requests'],['exp','Expenses'],['stock','Stock'],['set','⚙ Settings']];
+$('#nav').innerHTML=tabs.map(t=>'<button data-t="'+t[0]+'">'+t[1]+'</button>').join('');
+function show(t){tab=t;tabs.forEach(x=>{$('#p-'+x[0]).hidden=x[0]!==t});document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t))}
+$('#nav').onclick=e=>{if(e.target.dataset.t)show(e.target.dataset.t)};
+$('#period').onchange=render;
+document.addEventListener('click',e=>{
+  const d=e.target.dataset;
+  if(d.del)del(d.del,d.id);
+  if(d.link){const s=data.stock.find(x=>x.id===d.link);if(s){ask('Order link for '+s.name+' (leave empty to remove):',s.link||'').then(v=>{if(v!==null)upd('stock',s.id,{link:normLink(v)})})}}
+  if(d.cost){const s=data.stock.find(x=>x.id===d.cost);if(s){ask('Cost each ($) for '+s.name+':',s.cost||0).then(v=>{const n=parseFloat(v);if(v!==null&&!isNaN(n)&&n>=0)upd('stock',s.id,{cost:n})})}}
+  if(d.q){const s=data.stock.find(x=>x.id===d.id);if(s)upd('stock',s.id,{qty:Math.max(0,(+s.qty)+(+d.q))})}
+});
+function bind(id,col,keep,map){
+  $(id).onsubmit=e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));add(col,map(f));e.target.reset();keep.forEach(k=>{if(k in f)e.target.elements[k].value=f[k]});};
+}
+$('#jobform').onsubmit=e=>{
+  e.preventDefault();const f=Object.fromEntries(new FormData(e.target)),p=usedNow.slice();
+  add('jobs',{date:f.date,client:f.client.trim(),service:f.service.trim(),price:+f.price,tip:+f.tip||0,minutes:+f.minutes,products:p.length?JSON.stringify(p):'',payment:f.payment});
+  p.forEach(x=>adjStock(x.id,-x.q));
+  if(pendingAppt){const a=data.appts.find(x=>x.id===pendingAppt);if(a&&(a.client||'').trim().toLowerCase()===f.client.trim().toLowerCase())del('appts',pendingAppt,1);pendingAppt=null;$('#apptnote').hidden=true}
+  usedNow=[];renderChips();e.target.reset();e.target.elements.date.value=f.date;
+};
+bind('#expform','expenses',['date'],f=>({date:f.date,item:f.item.trim(),cat:f.cat,amount:+f.amount}));
+bind('#stockform','stock',[],f=>({name:f.name.trim(),qty:+f.qty,low:+f.low||0,cost:+f.cost||0,link:normLink(f.link)}));
+document.querySelectorAll('input[type=date]').forEach(i=>i.value=today());
+
+/* ---------- login & accounts ---------- */
+function loginErr(m){$('#loginerr').textContent=m||''}
+function showLogin(){
+  $('#login').style.display='block';
+  $('#loginform').style.display='grid';$('#setupform').style.display='none';
+  $('#swsetup').textContent='First time, or forgot your password?';loginErr('');
+  setTimeout(()=>{try{$('#loginform').elements.username.focus()}catch(e){}},50);
+}
+function hideLogin(){$('#login').style.display='none';['#loginform','#setupform'].forEach(s=>$(s).reset())}
+function updateWho(){
+  const w=$('#whoami');
+  if(cfg.url&&sess){w.style.display='block';w.innerHTML='Signed in as <b>'+esc(sess.user)+'</b> · <button class="x" id="logout" style="padding:0;font-size:13px;color:var(--acc2)">Log out</button>'}
+  else w.style.display='none';
+  $('#acct').style.display=(cfg.url&&sess)?'block':'none';
+  $('#usersbox').style.display=(cfg.url&&sess&&sess.role==='owner')?'block':'none';
+}
+function endSession(){
+  sess=null;try{localStorage.removeItem('nailsess');localStorage.removeItem('nailcache')}catch(e){}
+  data={jobs:[],expenses:[],stock:[],appts:[],requests:[]};render();updateWho();
+  if(cfg.url){showLogin();setStatus('Please log in.')}
+}
+function gotSession(d){
+  sess={token:d.session,user:d.user,role:d.role,exp:d.exp};
+  try{localStorage.setItem('nailsess',JSON.stringify(sess))}catch(e){}
+  hideLogin();updateWho();setStatus('Connecting…');pull();loadUsers();
+}
+async function tryAuth(form,body,btn){
+  loginErr('');btn.disabled=true;
+  try{const d=await api(body);if(d.error){loginErr(d.error);return}gotSession(d)}
+  catch(e){loginErr('Can’t reach the Google Sheet. Check your connection and the web app link in ⚙ Settings.')}
+  finally{btn.disabled=false}
+}
+$('#loginform').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);
+  tryAuth(e.target,{action:'login',username:f.get('username').trim(),password:f.get('password')},e.target.querySelector('button'))};
+$('#setupform').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);
+  if(f.get('password')!==f.get('again')){loginErr('The two passwords don’t match.');return}
+  tryAuth(e.target,{action:'setup',code:f.get('code'),username:f.get('username').trim(),password:f.get('password')},e.target.querySelector('button'))};
+$('#swsetup').onclick=()=>{const on=$('#setupform').style.display==='none';
+  $('#setupform').style.display=on?'grid':'none';$('#loginform').style.display=on?'none':'grid';
+  $('#swsetup').textContent=on?'Back to log in':'First time, or forgot your password?';loginErr('')};
+document.addEventListener('click',async e=>{
+  if(e.target.id==='logout'){try{await api({action:'logout'})}catch(x){}endSession()}
+  const du=e.target.dataset.deluser;
+  if(du&&await ask('Remove the login for '+du+'?')){const d=await api({action:'deluser',username:du});$('#usermsg').textContent=d.error||'Removed '+du+'.';loadUsers()}
+});
+async function loadUsers(){
+  if(!cfg.url||!sess||sess.role!=='owner')return;
+  try{const d=await api({action:'users'});if(d.error)return;
+    $('#userlist').innerHTML=d.users.map(u=>'<div class="appt"><div><b>'+esc(u.username)+'</b> <span class="note">'+(u.role==='owner'?'owner':'can log in')+'</span></div>'+(u.username.toLowerCase()===sess.user.toLowerCase()?'':'<button class="x" data-deluser="'+esc(u.username)+'">✕</button>')+'</div>').join('')}catch(e){}
+}
+$('#pwform').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);
+  const d=await api({action:'passwd',old:f.get('old'),new:f.get('new')});
+  if(d.error){$('#acctmsg').textContent=d.error;return}
+  e.target.reset();$('#acctmsg').textContent='Password changed.';gotSession(d)};
+$('#adduserform').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);
+  const d=await api({action:'adduser',username:f.get('username').trim(),password:f.get('password')});
+  $('#usermsg').textContent=d.error||'Added '+f.get('username').trim()+'. Tell them their username and password.';
+  if(!d.error){e.target.reset();loadUsers()}};
+
+$('#setform').onsubmit=e=>{
+  e.preventDefault();const f=new FormData(e.target);
+  cfg={url:f.get('url').trim()};
+  try{localStorage.setItem('nailcfg',JSON.stringify(cfg))}catch(x){}
+  sess=null;try{localStorage.removeItem('nailsess')}catch(x){}
+  data={jobs:[],expenses:[],stock:[],appts:[],requests:[]};render();updateWho();show('dash');showLogin();
+};
+$('#disc').onclick=()=>{
+  cfg={url:''};sess=null;try{['nailcfg','nailsess','nailcache'].forEach(k=>localStorage.removeItem(k))}catch(x){}
+  data={jobs:[],expenses:[],stock:[],appts:[],requests:[]};loadLocal();hideLogin();updateWho();render();
+  setStatus('Saved in this browser only.');
+};
+renderTimer();
+loadCfg();
+try{sess=JSON.parse(localStorage.getItem('nailsess')||'null')}catch(e){}
+if(sess&&sess.exp<Date.now())sess=null;
+if(cfg.url){
+  try{data=Object.assign(data,JSON.parse(localStorage.getItem('nailcache')||'{}'))}catch(e){}
+  $('#setform').elements.url.value=cfg.url;
+  setInterval(pull,30000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull()});
+  if(sess){setStatus('Connecting…');pull();loadUsers()}else{endSession()}
+}else{
+  loadLocal();setStatus('Saved in this browser only. Open the ⚙ Settings tab to connect your Google Sheet and sync devices.');
+}
+updateWho();
+show(cfg.url?'dash':'set');render();
+</script>
+</body>
+</html>
